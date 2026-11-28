@@ -153,16 +153,23 @@ class CpuSafetyUnitTest {
         val confirmBulkState = MutableStateFlow(true)
         val confirmIndividualState = MutableStateFlow(false)
         val restoreOnBootState = MutableStateFlow(true)
+        val offlineCoreIdsState = MutableStateFlow<Set<Int>>(emptySet())
+        // 0 in tests: the use case still waits its 2.5s stabilisation delay.
+        val bootRestoreDelayState = MutableStateFlow(0L)
 
         override val refreshIntervalMs: Flow<Long> = refreshIntervalState
         override val confirmBulkActions: Flow<Boolean> = confirmBulkState
         override val confirmIndividualAction: Flow<Boolean> = confirmIndividualState
         override val restoreOnBoot: Flow<Boolean> = restoreOnBootState
+        override val offlineCoreIds: Flow<Set<Int>> = offlineCoreIdsState
+        override val bootRestoreDelayMs: Flow<Long> = bootRestoreDelayState
 
         override suspend fun setRefreshIntervalMs(interval: Long) { refreshIntervalState.value = interval }
         override suspend fun setConfirmBulkActions(confirm: Boolean) { confirmBulkState.value = confirm }
         override suspend fun setConfirmIndividualAction(confirm: Boolean) { confirmIndividualState.value = confirm }
         override suspend fun setRestoreOnBoot(enabled: Boolean) { restoreOnBootState.value = enabled }
+        override suspend fun setOfflineCoreIds(ids: Set<Int>) { offlineCoreIdsState.value = ids }
+        override suspend fun setBootRestoreDelayMs(delayMs: Long) { bootRestoreDelayState.value = delayMs }
     }
 
     class TestRootRepository : RootRepository {
@@ -187,8 +194,8 @@ class CpuSafetyUnitTest {
         settingsRepository = TestSettingsRepository()
         rootRepository = TestRootRepository()
         logRepository = OperationLogRepositoryImpl()
-        toggleUseCase = ToggleCpuCoreUseCase(repository, logRepository)
-        bulkUseCase = BulkCpuControlUseCase(repository, logRepository)
+        toggleUseCase = ToggleCpuCoreUseCase(repository, logRepository, settingsRepository)
+        bulkUseCase = BulkCpuControlUseCase(repository, logRepository, settingsRepository)
         bootRestoreUseCase = RestoreCoresOnBootUseCase(
             cpuRepository = repository,
             rootRepository = rootRepository,
@@ -363,6 +370,85 @@ class CpuSafetyUnitTest {
 
         // Verify core 3 remains untouched (offline)
         assertFalse(repository.getCpuCore(3)!!.isOnline)
+    }
+
+    @Test
+    fun testTogglePersistsOfflineCoreSet() = runTest {
+        toggleUseCase(3)
+        assertEquals(setOf(3), settingsRepository.offlineCoreIdsState.value)
+
+        // Turning the core back ON removes it from the saved set.
+        toggleUseCase(3)
+        assertEquals(emptySet<Int>(), settingsRepository.offlineCoreIdsState.value)
+    }
+
+    @Test
+    fun testBulkAllOffPersistsOfflineSetWithoutPreservedCores() = runTest {
+        bulkUseCase.turnAllOff()
+        val saved = settingsRepository.offlineCoreIdsState.value
+        assertEquals(setOf(1, 2, 3, 5, 6), saved)
+        assertFalse("CPU0 must never be saved as offline", 0 in saved)
+    }
+
+    /**
+     * THE REPORTED BUG, reproduced in simulation:
+     * with "Restore All Cores on Boot" DISABLED, a reboot must keep the
+     * manually disabled cores OFFLINE. The kernel onlines every core on
+     * boot, so the test flips them back ONLINE first (simulated reboot),
+     * then the boot use case must turn them OFF again from the saved set.
+     */
+    @Test
+    fun testBootRestoreDisabledReappliesSavedOfflineCoresAfterReboot() = runTest {
+        settingsRepository.setRestoreOnBoot(false)
+
+        toggleUseCase(3)
+        toggleUseCase(5)
+        assertEquals(setOf(3, 5), settingsRepository.offlineCoreIdsState.value)
+
+        // Simulate reboot: kernel brings every core back ONLINE.
+        fakeHardware.onlineState[3] = true
+        fakeHardware.onlineState[5] = true
+        assertTrue(repository.getCpuCore(3)!!.isOnline)
+        assertTrue(repository.getCpuCore(5)!!.isOnline)
+
+        val restoreResults = bootRestoreUseCase()
+        assertEquals(2, restoreResults.size)
+        assertTrue(restoreResults.all { it is OperationResult.Success })
+
+        assertFalse("CPU 3 must be OFFLINE again after reboot", repository.getCpuCore(3)!!.isOnline)
+        assertFalse("CPU 5 must be OFFLINE again after reboot", repository.getCpuCore(5)!!.isOnline)
+        assertTrue("Untouched cores must stay ONLINE", repository.getCpuCore(1)!!.isOnline)
+    }
+
+    @Test
+    fun testBootRestoreDisabledWithConfiguredDelayStillReapplies() = runTest {
+        settingsRepository.setRestoreOnBoot(false)
+        settingsRepository.setBootRestoreDelayMs(30_000L)
+
+        toggleUseCase(3)
+        fakeHardware.onlineState[3] = true // simulated reboot
+
+        val restoreResults = bootRestoreUseCase()
+        assertEquals(1, restoreResults.size)
+        assertTrue(restoreResults.all { it is OperationResult.Success })
+        assertFalse(repository.getCpuCore(3)!!.isOnline)
+        // runTest uses virtual time: the 30s delay must have been waited out.
+        assertTrue(testScheduler.currentTime >= 30_000L)
+    }
+
+    @Test
+    fun testBootRestoreAllOnClearsSavedOfflineSet() = runTest {
+        toggleUseCase(3)
+        assertEquals(setOf(3), settingsRepository.offlineCoreIdsState.value)
+
+        val restoreResults = bootRestoreUseCase()
+        assertEquals(1, restoreResults.size)
+        assertTrue(repository.getCpuCore(3)!!.isOnline)
+        assertEquals(
+            "Cores brought ONLINE by boot restore must leave the saved offline set",
+            emptySet<Int>(),
+            settingsRepository.offlineCoreIdsState.value
+        )
     }
 
     @Test

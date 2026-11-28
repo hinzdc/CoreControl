@@ -5,6 +5,8 @@ import com.sargaverse.corecontrol.domain.model.OperationLog
 import com.sargaverse.corecontrol.domain.model.OperationResult
 import com.sargaverse.corecontrol.domain.repository.CpuRepository
 import com.sargaverse.corecontrol.domain.repository.OperationLogRepository
+import com.sargaverse.corecontrol.domain.repository.SettingsRepository
+import kotlinx.coroutines.flow.first
 
 /**
  * Use case to toggle an individual CPU core ON or OFF.
@@ -13,10 +15,14 @@ import com.sargaverse.corecontrol.domain.repository.OperationLogRepository
  * - Operates strictly on the exact [cpuId] provided.
  * - Protects CPU 0 unconditionally.
  * - Records an audit log entry with execution duration and verification status.
+ * - On success, persists the new desired state in [SettingsRepository] so
+ *   the boot service can re-apply it after a reboot (sysfs alone is
+ *   volatile: the kernel onlines every core on boot).
  */
 class ToggleCpuCoreUseCase(
     private val cpuRepository: CpuRepository,
-    private val logRepository: OperationLogRepository
+    private val logRepository: OperationLogRepository,
+    private val settingsRepository: SettingsRepository
 ) {
     suspend operator fun invoke(cpuId: Int): OperationResult {
         val startTime = System.currentTimeMillis()
@@ -84,7 +90,15 @@ class ToggleCpuCoreUseCase(
         val result = cpuRepository.toggleCpuCore(cpuId, targetOnline)
         val duration = System.currentTimeMillis() - startTime
 
-        // 6. Record operation log
+        // 6. Persist the verified desired state, but only on success.
+        //    A failed toggle must not rewrite the saved configuration.
+        if (result is OperationResult.Success) {
+            val saved = settingsRepository.offlineCoreIds.first().toMutableSet()
+            if (targetOnline) saved.remove(cpuId) else saved.add(cpuId)
+            settingsRepository.setOfflineCoreIds(saved)
+        }
+
+        // 7. Record operation log
         logRepository.addLog(
             OperationLog(
                 cpuId = cpuId,

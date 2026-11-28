@@ -182,7 +182,11 @@ fun SettingsScreen(
                                 )
                             )
                             Text(
-                                text = "Automatically restore all eligible offline CPU cores to ONLINE after system reboot. Cores manually disabled will not stay disabled across reboots.",
+                                text = if (uiState.restoreOnBoot) {
+                                    "Automatically restore all eligible offline CPU cores to ONLINE after the boot delay."
+                                } else {
+                                    "Keep your saved configuration: cores you turned OFF will be turned OFF again after the boot delay. During the delay all cores stay ONLINE for faster boot loading."
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -195,6 +199,71 @@ fun SettingsScreen(
                                 checkedTrackColor = CoreOnlineGreen.copy(alpha = 0.3f)
                             )
                         )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Boot Restore Delay Card
+            Text(
+                text = "BOOT RESTORE DELAY",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    letterSpacing = 1.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                        RoundedCornerShape(16.dp)
+                    )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Delay Before Boot Configuration Applies",
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                    Text(
+                        text = "After reboot all cores stay ONLINE during this delay so boot and app loading run at full speed. Afterwards your saved core configuration is applied (or all cores are restored ONLINE when Restore All Cores on Boot is enabled).",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            0L to "Segera",
+                            15_000L to "15s",
+                            30_000L to "30s",
+                            60_000L to "1 mnt",
+                            120_000L to "2 mnt"
+                        ).forEach { (delayMs, label) ->
+                            FilterChip(
+                                selected = uiState.bootRestoreDelayMs == delayMs,
+                                onClick = { viewModel.setBootRestoreDelay(delayMs) },
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = CyberPrimary.copy(alpha = 0.2f),
+                                    selectedLabelColor = CyberPrimary
+                                )
+                            )
+                        }
                     }
                 }
             }

@@ -17,6 +17,7 @@ data class SettingsUiState(
     val confirmBulkActions: Boolean = true,
     val confirmIndividualAction: Boolean = false,
     val restoreOnBoot: Boolean = true,
+    val bootRestoreDelayMs: Long = 60_000L,
     val rootStatus: RootStatus = RootStatus.Checking
 )
 
@@ -54,6 +55,11 @@ class SettingsViewModel(
                 _uiState.update { it.copy(restoreOnBoot = restore) }
             }
         }
+        viewModelScope.launch {
+            settingsRepository.bootRestoreDelayMs.collect { delayMs ->
+                _uiState.update { it.copy(bootRestoreDelayMs = delayMs) }
+            }
+        }
     }
 
     fun checkRoot() {
@@ -85,6 +91,12 @@ class SettingsViewModel(
     fun setRestoreOnBoot(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setRestoreOnBoot(enabled)
+        }
+    }
+
+    fun setBootRestoreDelay(delayMs: Long) {
+        viewModelScope.launch {
+            settingsRepository.setBootRestoreDelayMs(delayMs)
         }
     }
 

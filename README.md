@@ -17,7 +17,7 @@ Modern mobile System-on-Chips (SoCs) employ complex multi-cluster architectures 
 * Inspect real hardware online/offline status directly from sysfs.
 * Toggle individual CPU cores on or off without affecting neighbouring cores.
 * Perform safe bulk activations or deactivations.
-* Automatically restore all eligible CPU cores to ONLINE upon system reboot without persisting unstable offline profiles.
+* Automatically apply your saved core configuration upon system reboot, after a configurable delay (default 60s) during which all cores stay ONLINE for fast boot loading.
 
 ---
 
@@ -28,8 +28,8 @@ Modern mobile System-on-Chips (SoCs) employ complex multi-cluster architectures 
 * **Compact 4×2 Responsive Grid**: Formatted specifically so all 8 CPU cores fit cleanly on a single screen without vertical scrolling.
 * **Non-Glow Technical Theme**: Anti-AI-slop design aesthetic utilizing deep charcoal graphite, matte status containers, and high-contrast typography.
 * **Separated Bulk Controls**: Independent `ALL ON` and `ALL OFF` bulk operations with pre-execution safety confirmations.
-* **Automated Boot Restoration**: Listens for Android `BOOT_COMPLETED` events and restores eligible offline cores to ONLINE.
-* **Zero Offline Profile Persistence**: Manually disabled core states are never saved to persistent storage, guaranteeing clean reboot states.
+* **Automated Boot Restoration**: Listens for Android `BOOT_COMPLETED` events and, after a configurable delay, either restores all eligible offline cores to ONLINE or re-applies your saved offline-core configuration.
+* **Saved Offline-Core Profile**: Manually disabled core states are persisted in DataStore, so cores you turned OFF stay OFF across reboots (when "Restore All Cores on Boot" is disabled). sysfs `online` state alone is volatile — the kernel brings every core back ONLINE on boot.
 * **Audit History & Telemetry**: Full in-memory operation logs recording command execution latency, target core IDs, and sysfs readback verification.
 
 ---
@@ -104,20 +104,21 @@ Android devices interface with CPU hotplug via Linux sysfs:
 
 ## 8. Boot Restore Functionality
 
-To prevent accidental soft-locks or degraded multi-threaded performance after testing, Core Control features an automated boot restoration service:
+Core Control features an automated boot service that applies your saved core configuration after every reboot:
 
 * **Receiver**: `BootCompletedReceiver` listens for:
   * `android.intent.action.BOOT_COMPLETED`
   * `android.intent.action.LOCKED_BOOT_COMPLETED`
   * `android.intent.action.QUICKBOOT_POWERON`
 * **Workflow**:
-  1. Awaits initial system stabilization delay (~2500ms).
+  1. Waits out the configured boot delay (default 60s; options: Segera / 15s / 30s / 1 mnt / 2 mnt). During the delay all cores stay ONLINE so boot and app loading run at full speed. The delay is scheduled with AlarmManager (`BootApplyReceiver`) so the boot receiver itself is not held open; a 0s delay applies immediately after a short ~2500ms stabilisation wait.
   2. Verifies root authorization through KernelSU/su.
   3. Scans available CPU cores via sysfs.
-  4. Identifies eligible offline cores (`!isOnline && hotplugSupported && cpuId != 0`).
-  5. Sequentially activates each offline core with readback verification and controlled retries.
-  6. Logs the operation outcome into the audit history.
-* **Configurable**: Users can toggle **"Restore All Cores on Boot"** in Settings (Default: **ENABLED**). When disabled, no restoration takes place.
+  4. Applies the configured mode:
+     * **"Restore All Cores on Boot" ENABLED** (default): sequentially activates each eligible offline core (`!isOnline && hotplugSupported && cpuId != 0`) with readback verification and controlled retries, and drops those cores from the saved offline set.
+     * **"Restore All Cores on Boot" DISABLED**: re-applies the saved offline-core set — every core you turned OFF that the kernel brought back ONLINE is turned OFF again. Cores already OFFLINE are left untouched.
+  5. Logs the operation outcome into the audit history.
+* **Why the saved set is needed**: sysfs `cpu<N>/online` is volatile — the kernel onlines every core on boot. Before this fix, disabling the restore switch simply did nothing on boot, so manually disabled cores always came back online. The desired state is now persisted in DataStore on every successful toggle / bulk operation, and only successful (verified) transitions update it.
 
 ---
 

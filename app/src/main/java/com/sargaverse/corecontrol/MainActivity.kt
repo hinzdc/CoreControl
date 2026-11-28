@@ -47,8 +47,8 @@ class MainActivity : ComponentActivity() {
     private val logRepository by lazy { OperationLogRepositoryImpl() }
 
     private val getCpuCoresUseCase by lazy { GetCpuCoresUseCase(cpuRepository) }
-    private val toggleCpuCoreUseCase by lazy { ToggleCpuCoreUseCase(cpuRepository, logRepository) }
-    private val bulkCpuControlUseCase by lazy { BulkCpuControlUseCase(cpuRepository, logRepository) }
+    private val toggleCpuCoreUseCase by lazy { ToggleCpuCoreUseCase(cpuRepository, logRepository, settingsRepository) }
+    private val bulkCpuControlUseCase by lazy { BulkCpuControlUseCase(cpuRepository, logRepository, settingsRepository) }
     private val checkRootUseCase by lazy { CheckRootUseCase(rootRepository) }
     private val getSystemInfoUseCase by lazy { GetSystemInfoUseCase(cpuRepository) }
     private val getCpuSummaryUseCase by lazy { GetCpuSummaryUseCase(cpuRepository) }

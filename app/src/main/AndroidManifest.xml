@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Exact alarm for the delayed boot core-config apply (falls back to an
+         inexact alarm when the user revokes exact-alarm permission). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:allowBackup="true"
@@ -31,6 +34,12 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- Fired by the AlarmManager alarm after the configured boot delay. -->
+        <receiver
+            android:name=".receiver.BootApplyReceiver"
+            android:exported="false"
+            android:enabled="true" />
     </application>
 
 </manifest>

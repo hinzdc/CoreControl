@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sargaverse.corecontrol.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -25,9 +26,23 @@ class SettingsRepositoryImpl(
         val KEY_CONFIRM_BULK_ACTIONS = booleanPreferencesKey("confirm_bulk_actions")
         val KEY_CONFIRM_INDIVIDUAL_ACTION = booleanPreferencesKey("confirm_individual_action")
         val KEY_RESTORE_ON_BOOT = booleanPreferencesKey("restore_on_boot")
+        val KEY_OFFLINE_CORE_IDS = stringPreferencesKey("offline_core_ids")
+        val KEY_BOOT_RESTORE_DELAY_MS = longPreferencesKey("boot_restore_delay_ms")
 
         const val DEFAULT_REFRESH_INTERVAL_MS = 2000L
         const val DEFAULT_RESTORE_ON_BOOT = true
+
+        /** Default boot delay: 60s of all-cores-online for fast boot load. */
+        const val DEFAULT_BOOT_RESTORE_DELAY_MS = 60_000L
+
+        fun encodeOfflineCoreIds(ids: Set<Int>): String =
+            ids.filter { it != 0 }.sorted().joinToString(",")
+
+        fun decodeOfflineCoreIds(raw: String?): Set<Int> =
+            raw.orEmpty().split(",")
+                .mapNotNull { it.trim().toIntOrNull() }
+                .filter { it != 0 }
+                .toSet()
     }
 
     override val refreshIntervalMs: Flow<Long> = context.dataStore.data
@@ -62,6 +77,23 @@ class SettingsRepositoryImpl(
             preferences[KEY_RESTORE_ON_BOOT] ?: DEFAULT_RESTORE_ON_BOOT
         }
 
+    override val offlineCoreIds: Flow<Set<Int>> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences ->
+            decodeOfflineCoreIds(preferences[KEY_OFFLINE_CORE_IDS])
+        }
+
+    override val bootRestoreDelayMs: Flow<Long> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences ->
+            (preferences[KEY_BOOT_RESTORE_DELAY_MS] ?: DEFAULT_BOOT_RESTORE_DELAY_MS)
+                .coerceAtLeast(0L)
+        }
+
     override suspend fun setRefreshIntervalMs(interval: Long) {
         context.dataStore.edit { preferences ->
             preferences[KEY_REFRESH_INTERVAL_MS] = interval
@@ -83,6 +115,18 @@ class SettingsRepositoryImpl(
     override suspend fun setRestoreOnBoot(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[KEY_RESTORE_ON_BOOT] = enabled
+        }
+    }
+
+    override suspend fun setOfflineCoreIds(ids: Set<Int>) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_OFFLINE_CORE_IDS] = encodeOfflineCoreIds(ids)
+        }
+    }
+
+    override suspend fun setBootRestoreDelayMs(delayMs: Long) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_BOOT_RESTORE_DELAY_MS] = delayMs.coerceAtLeast(0L)
         }
     }
 }

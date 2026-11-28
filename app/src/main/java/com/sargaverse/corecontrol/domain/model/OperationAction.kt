@@ -6,5 +6,7 @@ enum class OperationAction {
     BULK_ALL_ON,
     BULK_ALL_OFF,
     BOOT_RESTORE,
+    /** Boot service re-applied the saved offline-core set (restore-all OFF). */
+    BOOT_APPLY_SAVED,
     REFRESH
 }
