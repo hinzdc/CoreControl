@@ -53,7 +53,7 @@ echo "--------------------------------------------------------------------------
 
 DIST_DIR="$SCRIPT_DIR/dist"
 DATE_STR="$(date '+%Y-%m-%d')"
-VERSION_NAME="1.0.0"
+VERSION_NAME="1.0.1"
 
 DEBUG_APK="$DIST_DIR/CoreControl-v${VERSION_NAME}-debug-${DATE_STR}.apk"
 RELEASE_APK="$DIST_DIR/CoreControl-v${VERSION_NAME}-release-${DATE_STR}.apk"

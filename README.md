@@ -250,10 +250,10 @@ chmod +x build_release.sh
 ### Direct Installation on Rooted Device
 ```bash
 # Install Debug APK
-adb install -r dist/CoreControl-v1.0.0-debug-YYYY-MM-DD.apk
+adb install -r dist/CoreControl-v1.0.1-debug-YYYY-MM-DD.apk
 
 # Install Release APK
-adb install -r dist/CoreControl-v1.0.0-release-YYYY-MM-DD.apk
+adb install -r dist/CoreControl-v1.0.1-release-YYYY-MM-DD.apk
 ```
 
 ### First-Launch Steps
@@ -303,15 +303,15 @@ export KEY_PASSWORD="YourKeyPassword"
 ### 3. Verify Signature
 Verify the resulting APK signature using `apksigner`:
 ```bash
-apksigner verify --verbose dist/CoreControl-v1.0.0-release-YYYY-MM-DD.apk
+apksigner verify --verbose dist/CoreControl-v1.0.1-release-YYYY-MM-DD.apk
 ```
 
 ---
 
 ## 15. Versioning & APK Naming Conventions
 
-* **Version Code**: Integer incremented per release (current: `1`).
-* **Version Name**: Semantic versioning `MAJOR.MINOR.PATCH` (current: `1.0.0`).
+* **Version Code**: Integer incremented per release (current: `2`).
+* **Version Name**: Semantic versioning `MAJOR.MINOR.PATCH` (current: `1.0.1`).
 * **Distribution Filename Format**:
   ```
   CoreControl-v{versionName}-{buildType}-{YYYY-MM-DD}.apk
