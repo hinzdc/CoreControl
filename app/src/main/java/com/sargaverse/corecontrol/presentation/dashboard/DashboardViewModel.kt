@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.sargaverse.corecontrol.domain.model.CpuCore
 import com.sargaverse.corecontrol.domain.model.OperationResult
 import com.sargaverse.corecontrol.domain.repository.OperationLogRepository
+import com.sargaverse.corecontrol.data.update.GitHubUpdateRepository
 import com.sargaverse.corecontrol.domain.repository.SettingsRepository
+import com.sargaverse.corecontrol.domain.repository.UpdateRepository
 import com.sargaverse.corecontrol.domain.usecase.BulkCpuControlUseCase
 import com.sargaverse.corecontrol.domain.usecase.CheckRootUseCase
 import com.sargaverse.corecontrol.domain.usecase.GetCpuCoresUseCase
@@ -31,7 +33,9 @@ class DashboardViewModel(
     private val getSystemInfoUseCase: GetSystemInfoUseCase,
     private val getCpuSummaryUseCase: GetCpuSummaryUseCase,
     private val settingsRepository: SettingsRepository,
-    private val logRepository: OperationLogRepository
+    private val logRepository: OperationLogRepository,
+    private val updateRepository: UpdateRepository,
+    private val currentVersion: String
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -43,6 +47,46 @@ class DashboardViewModel(
         observeLogs()
         initialLoad()
         startPeriodicRefresh()
+        checkForUpdateIfDue()
+    }
+
+    /**
+     * Automatic update check: at most once per day, only when enabled in
+     * Settings, and completely silent on failure (offline, rate limited,
+     * GitHub unreachable). A version the user skipped never reappears.
+     */
+    private fun checkForUpdateIfDue() {
+        viewModelScope.launch {
+            if (!settingsRepository.checkForUpdates.first()) return@launch
+            val lastCheck = settingsRepository.lastUpdateCheckMs.first()
+            val now = System.currentTimeMillis()
+            if (!GitHubUpdateRepository.isCheckDue(lastCheck, now)) return@launch
+
+            val result = updateRepository.checkForUpdate(currentVersion)
+            settingsRepository.setLastUpdateCheckMs(
+                GitHubUpdateRepository.lastCheckTimestampFor(now, result.isSuccess)
+            )
+            val update = result.getOrNull()
+            if (update != null && update.version != settingsRepository.skippedUpdateVersion.first()) {
+                _uiState.update { it.copy(availableUpdate = update) }
+            }
+        }
+    }
+
+    /** Hide the update banner for this session only. */
+    fun dismissUpdateBanner() {
+        _uiState.update { it.copy(availableUpdate = null) }
+    }
+
+    /** Hide the update banner and never offer this version again. */
+    fun skipAvailableUpdate() {
+        val version = _uiState.value.availableUpdate?.version
+        _uiState.update { it.copy(availableUpdate = null) }
+        if (version != null) {
+            viewModelScope.launch {
+                settingsRepository.setSkippedUpdateVersion(version)
+            }
+        }
     }
 
     private fun observeLogs() {
@@ -228,9 +272,6 @@ class DashboardViewModel(
         }
     }
 
-    fun setTopologySheetVisible(visible: Boolean) {
-        _uiState.update { it.copy(showTopologySheet = visible) }
-    }
 
     fun clearUserMessage() {
         _uiState.update { it.copy(userMessage = null) }
@@ -249,7 +290,9 @@ class DashboardViewModel(
         private val getSystemInfoUseCase: GetSystemInfoUseCase,
         private val getCpuSummaryUseCase: GetCpuSummaryUseCase,
         private val settingsRepository: SettingsRepository,
-        private val logRepository: OperationLogRepository
+        private val logRepository: OperationLogRepository,
+        private val updateRepository: UpdateRepository,
+        private val currentVersion: String
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -261,7 +304,9 @@ class DashboardViewModel(
                 getSystemInfoUseCase = getSystemInfoUseCase,
                 getCpuSummaryUseCase = getCpuSummaryUseCase,
                 settingsRepository = settingsRepository,
-                logRepository = logRepository
+                logRepository = logRepository,
+                updateRepository = updateRepository,
+                currentVersion = currentVersion
             ) as T
         }
     }

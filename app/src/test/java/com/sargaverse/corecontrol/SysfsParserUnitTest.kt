@@ -62,4 +62,51 @@ class SysfsParserUnitTest {
         assertEquals(listOf(7), clusters[2].coreIds)
         assertTrue(clusters[2].name.contains("Prime"))
     }
+
+    @Test
+    fun testPolicyClusterMapWithOfflineCores() {
+        // MediaTek mt6899: policy related_cpus lists offline cores too,
+        // unlike topology/cluster_id which vanishes when a core is off.
+        assertEquals(setOf(0, 1, 2, 3), reader.parseRelatedCpus("0 1 2 3"))
+        assertEquals(setOf(4, 5, 6), reader.parseRelatedCpus("4-6"))
+        assertTrue(reader.parseRelatedCpus(null).isEmpty())
+
+        val map = reader.buildPolicyClusterMap(
+            listOf(setOf(7), setOf(0, 1, 2, 3), setOf(4, 5, 6))
+        )
+        assertEquals(0, map[0]); assertEquals(0, map[2])
+        assertEquals(1, map[4]); assertEquals(1, map[6])
+        assertEquals(2, map[7])
+    }
+
+    @Test
+    fun testClusterGroupingUnknownClusterUsesCapacity() {
+        // Offline cores with unreadable topology must not land in cluster 0.
+        val cores = listOf(
+            CpuCore(cpuId = 0, state = CpuCapabilityState.PROTECTED, isOnline = true, clusterId = 0, coreCapacity = 698),
+            CpuCore(cpuId = 4, state = CpuCapabilityState.OFFLINE, isOnline = false, clusterId = null, coreCapacity = 947),
+            CpuCore(cpuId = 5, state = CpuCapabilityState.ONLINE, isOnline = true, clusterId = 1, coreCapacity = 947)
+        )
+        val clusters = reader.groupClusters(cores)
+        assertEquals(listOf(0), clusters.first { it.name.contains("Efficiency") }.coreIds)
+        assertTrue(clusters.none { it.coreIds.containsAll(listOf(0, 4)) })
+    }
+
+    @Test
+    fun testParseThermalDump() {
+        val dump = """
+            bms 33300
+            cpu-little-core0 46317
+            cpu-medium-core6-1 49743
+            cpu-big-core7-0 46501
+            gpu0 -274000
+            apu-a0 0
+        """.trimIndent()
+        val (cpu, battery) = reader.parseThermalDump(dump)
+        assertEquals(49.743, cpu!!, 0.001)
+        assertEquals(33.3, battery!!, 0.001)
+        val (noneCpu, noneBattery) = reader.parseThermalDump("")
+        assertEquals(null, noneCpu)
+        assertEquals(null, noneBattery)
+    }
 }

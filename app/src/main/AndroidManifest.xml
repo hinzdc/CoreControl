@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Update checker: reads the latest GitHub release (public API, no token). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Exact alarm for the delayed boot core-config apply (falls back to an
          inexact alarm when the user revokes exact-alarm permission). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

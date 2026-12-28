@@ -1,5 +1,6 @@
 package com.sargaverse.corecontrol.presentation.dashboard
 
+import com.sargaverse.corecontrol.domain.model.AppUpdate
 import com.sargaverse.corecontrol.domain.model.CpuCore
 import com.sargaverse.corecontrol.domain.model.CpuSummary
 import com.sargaverse.corecontrol.domain.model.OperationLog
@@ -20,6 +21,6 @@ data class DashboardUiState(
     val bulkConfirmTargetOnline: Boolean = true,
     val showIndividualConfirmDialog: Boolean = false,
     val individualConfirmTargetCpu: CpuCore? = null,
-    val showTopologySheet: Boolean = false,
+    val availableUpdate: AppUpdate? = null,
     val userMessage: String? = null
 )

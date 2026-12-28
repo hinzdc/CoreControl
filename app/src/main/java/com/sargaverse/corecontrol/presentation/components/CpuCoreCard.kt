@@ -65,7 +65,8 @@ fun CpuCoreCard(
     core: CpuCore,
     isExecuting: Boolean,
     onToggle: (CpuCore) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    clusterLabel: String? = null
 ) {
     val isDark = isSystemInDarkTheme()
 
@@ -142,6 +143,28 @@ fun CpuCoreCard(
             .padding(horizontal = 4.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
+        // Cluster tag (LITTLE / BIG / PRIME), top-left corner
+        if (clusterLabel != null) {
+            val clusterColor = when (clusterLabel) {
+                "PRIME" -> Color(0xFFC084FC)
+                "BIG" -> Color(0xFF38BDF8)
+                else -> Color(0xFF94A3B8)
+            }
+            Text(
+                text = clusterLabel,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 7.sp,
+                    letterSpacing = 0.8.sp
+                ),
+                color = clusterColor,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 2.dp)
+            )
+        }
+
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,

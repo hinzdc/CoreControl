@@ -19,13 +19,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sargaverse.corecontrol.domain.model.CpuSummary
 import com.sargaverse.corecontrol.domain.model.SystemInfo
 import com.sargaverse.corecontrol.presentation.theme.CyberPrimary
 
 @Composable
 fun SystemInfoSection(
     systemInfo: SystemInfo?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    summary: CpuSummary? = null
 ) {
     if (systemInfo == null) return
 
@@ -64,6 +66,12 @@ fun SystemInfoSection(
                 InfoRow(label = "OS", value = systemInfo.androidVersion)
                 systemInfo.hyperOsVersion?.let {
                     InfoRow(label = "HyperOS Build", value = it)
+                }
+                summary?.cpuTemperatureC?.let {
+                    InfoRow(label = "CPU Temperature", value = "%.1f °C".format(it))
+                }
+                summary?.batteryTemperatureC?.let {
+                    InfoRow(label = "Battery Temperature", value = "%.1f °C".format(it))
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))

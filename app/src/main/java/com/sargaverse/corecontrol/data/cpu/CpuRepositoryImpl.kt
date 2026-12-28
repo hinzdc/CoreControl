@@ -237,12 +237,15 @@ class CpuRepositoryImpl(
             }
         }
 
+        val (cpuTemp, batteryTemp) = sysfsReader.readTemperaturesC()
         CpuSummary(
             totalCores = cores.size,
             onlineCores = onlineCount,
             offlineCores = offlineCount,
             unsupportedCores = unsupportedCount,
-            protectedCores = protectedCount
+            protectedCores = protectedCount,
+            cpuTemperatureC = cpuTemp,
+            batteryTemperatureC = batteryTemp
         )
     }
 }

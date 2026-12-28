@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sargaverse.corecontrol.domain.model.RootStatus
+import com.sargaverse.corecontrol.data.update.GitHubUpdateRepository
+import com.sargaverse.corecontrol.domain.model.AppUpdate
 import com.sargaverse.corecontrol.domain.repository.SettingsRepository
+import com.sargaverse.corecontrol.domain.repository.UpdateRepository
 import com.sargaverse.corecontrol.domain.usecase.CheckRootUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,12 +21,18 @@ data class SettingsUiState(
     val confirmIndividualAction: Boolean = false,
     val restoreOnBoot: Boolean = true,
     val bootRestoreDelayMs: Long = 60_000L,
-    val rootStatus: RootStatus = RootStatus.Checking
+    val rootStatus: RootStatus = RootStatus.Checking,
+    val checkForUpdates: Boolean = true,
+    val isCheckingForUpdate: Boolean = false,
+    val availableUpdate: AppUpdate? = null,
+    val updateCheckMessage: String? = null
 )
 
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
-    private val checkRootUseCase: CheckRootUseCase
+    private val checkRootUseCase: CheckRootUseCase,
+    private val updateRepository: UpdateRepository,
+    private val currentVersion: String
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -58,6 +67,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsRepository.bootRestoreDelayMs.collect { delayMs ->
                 _uiState.update { it.copy(bootRestoreDelayMs = delayMs) }
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.checkForUpdates.collect { enabled ->
+                _uiState.update { it.copy(checkForUpdates = enabled) }
             }
         }
     }
@@ -100,13 +114,57 @@ class SettingsViewModel(
         }
     }
 
+    fun setCheckForUpdates(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setCheckForUpdates(enabled)
+        }
+    }
+
+    /** Manual update check from Settings; always reports a result. */
+    fun checkForUpdateNow() {
+        if (_uiState.value.isCheckingForUpdate) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isCheckingForUpdate = true, updateCheckMessage = null)
+            }
+            val result = updateRepository.checkForUpdate(currentVersion)
+            settingsRepository.setLastUpdateCheckMs(
+                GitHubUpdateRepository.lastCheckTimestampFor(
+                    System.currentTimeMillis(), result.isSuccess
+                )
+            )
+            val update = result.getOrNull()
+            _uiState.update {
+                it.copy(
+                    isCheckingForUpdate = false,
+                    availableUpdate = update,
+                    updateCheckMessage = when {
+                        result.isFailure ->
+                            "Could not check for updates. Check your connection and try again."
+                        update != null ->
+                            "Version ${update.version} is available."
+                        else ->
+                            "You are on the latest version (v$currentVersion)."
+                    }
+                )
+            }
+        }
+    }
+
     class Factory(
         private val settingsRepository: SettingsRepository,
-        private val checkRootUseCase: CheckRootUseCase
+        private val checkRootUseCase: CheckRootUseCase,
+        private val updateRepository: UpdateRepository,
+        private val currentVersion: String
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(settingsRepository, checkRootUseCase) as T
+            return SettingsViewModel(
+                settingsRepository,
+                checkRootUseCase,
+                updateRepository,
+                currentVersion
+            ) as T
         }
     }
 }

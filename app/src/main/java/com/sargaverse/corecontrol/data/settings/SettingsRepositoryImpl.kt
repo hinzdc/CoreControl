@@ -28,6 +28,9 @@ class SettingsRepositoryImpl(
         val KEY_RESTORE_ON_BOOT = booleanPreferencesKey("restore_on_boot")
         val KEY_OFFLINE_CORE_IDS = stringPreferencesKey("offline_core_ids")
         val KEY_BOOT_RESTORE_DELAY_MS = longPreferencesKey("boot_restore_delay_ms")
+        val KEY_CHECK_FOR_UPDATES = booleanPreferencesKey("check_for_updates")
+        val KEY_LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
+        val KEY_SKIPPED_UPDATE_VERSION = stringPreferencesKey("skipped_update_version")
 
         const val DEFAULT_REFRESH_INTERVAL_MS = 2000L
         const val DEFAULT_RESTORE_ON_BOOT = true
@@ -95,6 +98,30 @@ class SettingsRepositoryImpl(
                 .coerceAtLeast(0L)
         }
 
+    override val checkForUpdates: Flow<Boolean> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences ->
+            preferences[KEY_CHECK_FOR_UPDATES] ?: true
+        }
+
+    override val lastUpdateCheckMs: Flow<Long> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences ->
+            preferences[KEY_LAST_UPDATE_CHECK_MS] ?: 0L
+        }
+
+    override val skippedUpdateVersion: Flow<String?> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences ->
+            preferences[KEY_SKIPPED_UPDATE_VERSION]
+        }
+
     override suspend fun setRefreshIntervalMs(interval: Long) {
         context.dataStore.edit { preferences ->
             preferences[KEY_REFRESH_INTERVAL_MS] = interval.coerceIn(500L, 60_000L)
@@ -128,6 +155,28 @@ class SettingsRepositoryImpl(
     override suspend fun setBootRestoreDelayMs(delayMs: Long) {
         context.dataStore.edit { preferences ->
             preferences[KEY_BOOT_RESTORE_DELAY_MS] = delayMs.coerceAtLeast(0L)
+        }
+    }
+
+    override suspend fun setCheckForUpdates(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_CHECK_FOR_UPDATES] = enabled
+        }
+    }
+
+    override suspend fun setLastUpdateCheckMs(timestampMs: Long) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_LAST_UPDATE_CHECK_MS] = timestampMs.coerceAtLeast(0L)
+        }
+    }
+
+    override suspend fun setSkippedUpdateVersion(version: String?) {
+        context.dataStore.edit { preferences ->
+            if (version.isNullOrBlank()) {
+                preferences.remove(KEY_SKIPPED_UPDATE_VERSION)
+            } else {
+                preferences[KEY_SKIPPED_UPDATE_VERSION] = version
+            }
         }
     }
 }

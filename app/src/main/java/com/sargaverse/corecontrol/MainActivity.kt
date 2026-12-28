@@ -20,6 +20,7 @@ import com.sargaverse.corecontrol.data.history.OperationLogRepositoryImpl
 import com.sargaverse.corecontrol.data.root.RootEngine
 import com.sargaverse.corecontrol.data.root.RootRepositoryImpl
 import com.sargaverse.corecontrol.data.settings.SettingsRepositoryImpl
+import com.sargaverse.corecontrol.data.update.GitHubUpdateRepository
 import com.sargaverse.corecontrol.domain.usecase.BulkCpuControlUseCase
 import com.sargaverse.corecontrol.domain.usecase.CheckRootUseCase
 import com.sargaverse.corecontrol.domain.usecase.GetCpuCoresUseCase
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private val rootRepository by lazy { RootRepositoryImpl(rootEngine) }
     private val settingsRepository by lazy { SettingsRepositoryImpl(applicationContext) }
     private val logRepository by lazy { OperationLogRepositoryImpl() }
+    private val updateRepository by lazy { GitHubUpdateRepository() }
 
     private val getCpuCoresUseCase by lazy { GetCpuCoresUseCase(cpuRepository) }
     private val toggleCpuCoreUseCase by lazy { ToggleCpuCoreUseCase(cpuRepository, logRepository, settingsRepository) }
@@ -62,14 +64,18 @@ class MainActivity : ComponentActivity() {
             getSystemInfoUseCase = getSystemInfoUseCase,
             getCpuSummaryUseCase = getCpuSummaryUseCase,
             settingsRepository = settingsRepository,
-            logRepository = logRepository
+            logRepository = logRepository,
+            updateRepository = updateRepository,
+            currentVersion = BuildConfig.VERSION_NAME
         )
     }
 
     private val settingsViewModel: SettingsViewModel by viewModels {
         SettingsViewModel.Factory(
             settingsRepository = settingsRepository,
-            checkRootUseCase = checkRootUseCase
+            checkRootUseCase = checkRootUseCase,
+            updateRepository = updateRepository,
+            currentVersion = BuildConfig.VERSION_NAME
         )
     }
 

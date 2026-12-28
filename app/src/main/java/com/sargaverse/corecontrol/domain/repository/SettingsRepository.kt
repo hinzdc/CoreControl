@@ -30,10 +30,22 @@ interface SettingsRepository {
      */
     val bootRestoreDelayMs: Flow<Long>
 
+    /** Whether the app may check GitHub Releases for a newer version. */
+    val checkForUpdates: Flow<Boolean>
+
+    /** Epoch millis of the last automatic update check (0 = never). */
+    val lastUpdateCheckMs: Flow<Long>
+
+    /** Release version the user chose to skip, if any (e.g. "1.2.0"). */
+    val skippedUpdateVersion: Flow<String?>
+
     suspend fun setRefreshIntervalMs(interval: Long)
     suspend fun setConfirmBulkActions(confirm: Boolean)
     suspend fun setConfirmIndividualAction(confirm: Boolean)
     suspend fun setRestoreOnBoot(enabled: Boolean)
     suspend fun setOfflineCoreIds(ids: Set<Int>)
     suspend fun setBootRestoreDelayMs(delayMs: Long)
+    suspend fun setCheckForUpdates(enabled: Boolean)
+    suspend fun setLastUpdateCheckMs(timestampMs: Long)
+    suspend fun setSkippedUpdateVersion(version: String?)
 }

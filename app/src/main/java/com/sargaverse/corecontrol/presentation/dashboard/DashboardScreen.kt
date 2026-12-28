@@ -1,5 +1,7 @@
 package com.sargaverse.corecontrol.presentation.dashboard
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,15 +19,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,12 +44,13 @@ import com.sargaverse.corecontrol.presentation.components.CpuCoreCard
 import com.sargaverse.corecontrol.presentation.components.CpuHeaderSection
 import com.sargaverse.corecontrol.presentation.components.CpuSummarySection
 import com.sargaverse.corecontrol.presentation.components.OperationHistorySection
+import com.sargaverse.corecontrol.BuildConfig
 import com.sargaverse.corecontrol.presentation.components.SystemInfoSection
+import com.sargaverse.corecontrol.presentation.components.UpdateBanner
 import com.sargaverse.corecontrol.presentation.theme.CoreOnlineGreen
 import com.sargaverse.corecontrol.presentation.theme.CoreProtectedAmber
 import com.sargaverse.corecontrol.presentation.theme.CyberPrimary
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel,
@@ -59,6 +60,7 @@ fun DashboardScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val configuration = LocalConfiguration.current
+    val context = LocalContext.current
 
     // Target 4 columns on all standard Android phones (width >= 320dp), adapting only if screen is narrower
     val columnCount = if (configuration.screenWidthDp >= 320) 4 else 2
@@ -105,9 +107,26 @@ fun DashboardScreen(
                         rootStatus = uiState.rootStatus,
                         isRefreshing = uiState.isRefreshing,
                         onRefresh = viewModel::manualRefresh,
-                        onOpenTopology = { viewModel.setTopologySheetVisible(true) },
                         onOpenSettings = onNavigateToSettings
                     )
+                }
+
+
+                // Update banner (newer GitHub release available)
+                uiState.availableUpdate?.let { update ->
+                    item {
+                        UpdateBanner(
+                            update = update,
+                            currentVersion = BuildConfig.VERSION_NAME,
+                            onDownload = {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl))
+                                runCatching { context.startActivity(intent) }
+                                viewModel.dismissUpdateBanner()
+                            },
+                            onLater = viewModel::dismissUpdateBanner,
+                            onSkipVersion = viewModel::skipAvailableUpdate
+                        )
+                    }
                 }
 
                 // Core Availability Summary
@@ -201,7 +220,8 @@ fun DashboardScreen(
                                 core = core,
                                 isExecuting = isToggling,
                                 onToggle = viewModel::onCpuCardToggleClicked,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                clusterLabel = clusterLabelFor(core, uiState.cores)
                             )
                         }
                         // Fill remainder of row if last row has fewer items
@@ -215,7 +235,7 @@ fun DashboardScreen(
 
                 // System Info & Topology
                 item {
-                    SystemInfoSection(systemInfo = uiState.systemInfo)
+                    SystemInfoSection(systemInfo = uiState.systemInfo, summary = uiState.summary)
                 }
 
                 // Operation History
@@ -229,26 +249,6 @@ fun DashboardScreen(
             }
         }
 
-        // System Info / Topology Sheet
-        if (uiState.showTopologySheet) {
-            ModalBottomSheet(
-                onDismissRequest = { viewModel.setTopologySheetVisible(false) },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = MaterialTheme.colorScheme.background
-            ) {
-                if (uiState.systemInfo != null) {
-                    SystemInfoSection(systemInfo = uiState.systemInfo)
-                } else {
-                    Text(
-                        text = "System information is not available yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-        }
 
         // Bulk Confirmation Dialog
         if (uiState.showBulkConfirmDialog) {
@@ -282,5 +282,32 @@ fun DashboardScreen(
                 )
             }
         }
+    }
+}
+
+
+/**
+ * Short cluster tag for a core card: lowest cluster LITTLE, highest
+ * PRIME (only when there are 3+ clusters), anything between BIG.
+ * Falls back to cpu_capacity when the cluster id is unknown.
+ */
+private fun clusterLabelFor(
+    core: com.sargaverse.corecontrol.domain.model.CpuCore,
+    allCores: List<com.sargaverse.corecontrol.domain.model.CpuCore>
+): String? {
+    val clusterIds = allCores.mapNotNull { it.clusterId }.distinct().sorted()
+    val clusterId = core.clusterId
+    if (clusterId != null && clusterIds.size > 1) {
+        return when {
+            clusterId == clusterIds.first() -> "LITTLE"
+            clusterId == clusterIds.last() && clusterIds.size >= 3 -> "PRIME"
+            else -> "BIG"
+        }
+    }
+    return when {
+        core.coreCapacity == null -> null
+        core.coreCapacity >= 1000 -> "PRIME"
+        core.coreCapacity >= 800 -> "BIG"
+        else -> "LITTLE"
     }
 }

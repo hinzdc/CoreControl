@@ -156,6 +156,9 @@ class CpuSafetyUnitTest {
         val offlineCoreIdsState = MutableStateFlow<Set<Int>>(emptySet())
         // 0 in tests: the use case still waits its 2.5s stabilisation delay.
         val bootRestoreDelayState = MutableStateFlow(0L)
+        val checkForUpdatesState = MutableStateFlow(true)
+        val lastUpdateCheckState = MutableStateFlow(0L)
+        val skippedUpdateVersionState = MutableStateFlow<String?>(null)
 
         override val refreshIntervalMs: Flow<Long> = refreshIntervalState
         override val confirmBulkActions: Flow<Boolean> = confirmBulkState
@@ -163,6 +166,9 @@ class CpuSafetyUnitTest {
         override val restoreOnBoot: Flow<Boolean> = restoreOnBootState
         override val offlineCoreIds: Flow<Set<Int>> = offlineCoreIdsState
         override val bootRestoreDelayMs: Flow<Long> = bootRestoreDelayState
+        override val checkForUpdates: Flow<Boolean> = checkForUpdatesState
+        override val lastUpdateCheckMs: Flow<Long> = lastUpdateCheckState
+        override val skippedUpdateVersion: Flow<String?> = skippedUpdateVersionState
 
         override suspend fun setRefreshIntervalMs(interval: Long) { refreshIntervalState.value = interval }
         override suspend fun setConfirmBulkActions(confirm: Boolean) { confirmBulkState.value = confirm }
@@ -170,6 +176,9 @@ class CpuSafetyUnitTest {
         override suspend fun setRestoreOnBoot(enabled: Boolean) { restoreOnBootState.value = enabled }
         override suspend fun setOfflineCoreIds(ids: Set<Int>) { offlineCoreIdsState.value = ids }
         override suspend fun setBootRestoreDelayMs(delayMs: Long) { bootRestoreDelayState.value = delayMs }
+        override suspend fun setCheckForUpdates(enabled: Boolean) { checkForUpdatesState.value = enabled }
+        override suspend fun setLastUpdateCheckMs(timestampMs: Long) { lastUpdateCheckState.value = timestampMs }
+        override suspend fun setSkippedUpdateVersion(version: String?) { skippedUpdateVersionState.value = version }
     }
 
     class TestRootRepository : RootRepository {

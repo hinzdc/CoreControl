@@ -8,5 +8,7 @@ data class CpuSummary(
     val onlineCores: Int = 0,
     val offlineCores: Int = 0,
     val unsupportedCores: Int = 0,
-    val protectedCores: Int = 1
+    val protectedCores: Int = 1,
+    val cpuTemperatureC: Double? = null,
+    val batteryTemperatureC: Double? = null
 )

@@ -6,6 +6,8 @@
 
 > **High-Precision Android Root CPU Core Hotplug Utility**  
 > Published by **SARGAVERSE** | Package: `com.sargaverse.corecontrol`
+>
+> **Download:** [Latest release APK](https://github.com/hinzdc/CoreControl/releases/latest) — requires root (KernelSU, Magisk, or APatch), Android 10+.
 
 ---
 
@@ -34,6 +36,8 @@ Modern mobile System-on-Chips (SoCs) employ complex multi-cluster architectures 
 * **Separated Bulk Controls**: Independent `ALL ON` and `ALL OFF` bulk operations with pre-execution safety confirmations.
 * **Automated Boot Restoration**: Listens for Android `BOOT_COMPLETED` events and, after a configurable delay, either restores all eligible offline cores to ONLINE or re-applies your saved offline-core configuration.
 * **Saved Offline-Core Profile**: Manually disabled core states are persisted in DataStore, so cores you turned OFF stay OFF across reboots (when "Restore All Cores on Boot" is disabled). sysfs `online` state alone is volatile — the kernel brings every core back ONLINE on boot.
+* **Hardware & System Info**: SoC, architecture, kernel, Android/HyperOS version, CPU cluster topology, and live CPU/battery temperature (kernel thermal zones) shown on the dashboard. Core cards are tagged LITTLE / BIG / PRIME by cluster, detected from cpufreq policy `related_cpus` so offline cores stay in the right cluster.
+* **Update Checker**: Checks GitHub Releases at most once a day when the app opens and shows a dashboard banner with the release changelog when a newer version is available. No account or token needed; can be disabled in Settings; a failed check retries after about an hour. This is the app's only use of the `INTERNET` permission.
 * **Audit History & Telemetry**: Full in-memory operation logs recording command execution latency, target core IDs, and sysfs readback verification.
 
 ---
@@ -53,13 +57,13 @@ Each card invocation calls `cpuRepository.toggleCpuCore(cpuId, targetOnline)`. C
 ### Execution Cycle
 1. User taps a controllable CPU card.
 2. The engine reads the current physical state of `/sys/devices/system/cpu/cpuN/online`.
-3. Validates that the core is hotpluggable and not protected (`cpuId != 0`).
+3. Validates that the core is hotpluggable and not protected (`cpuId != 0`), and refuses to turn a core OFF if it would leave fewer than two cores online overall or empty its cluster.
 4. Executes root command via `su`:
    ```bash
    su -c 'echo 0 > /sys/devices/system/cpu/cpu3/online' # Disable
    su -c 'echo 1 > /sys/devices/system/cpu/cpu3/online' # Enable
    ```
-5. Reads `/sys/devices/system/cpu/cpu3/online` again to verify the actual hardware status.
+5. Reads `/sys/devices/system/cpu/cpu3/online` again to verify the actual hardware status, retrying the readback a few times because sysfs can lag behind the write.
 6. Updates the UI based strictly on the verified hardware readback.
 
 ---
@@ -76,7 +80,7 @@ Bulk operations are completely separated from individual card controls to avoid 
   * Disables eligible secondary cores individually to minimize power consumption.
   * **Safety Guarantees**:
     * CPU0 is unconditionally protected.
-    * At least one core per detected cluster is kept online where topology allows to maintain responsive scheduler dispatch.
+    * CPU0 or the first online core of each cluster is always kept online, so no cluster is ever emptied.
     * Never leaves the system without an active execution core.
 
 ---
@@ -112,10 +116,9 @@ Core Control features an automated boot service that applies your saved core con
 
 * **Receiver**: `BootCompletedReceiver` listens for:
   * `android.intent.action.BOOT_COMPLETED`
-  * `android.intent.action.LOCKED_BOOT_COMPLETED`
   * `android.intent.action.QUICKBOOT_POWERON`
 * **Workflow**:
-  1. Waits out the configured boot delay (default 60s; options: Segera / 15s / 30s / 1 mnt / 2 mnt). During the delay all cores stay ONLINE so boot and app loading run at full speed. The delay is scheduled with AlarmManager (`BootApplyReceiver`) so the boot receiver itself is not held open; a 0s delay applies immediately after a short ~2500ms stabilisation wait.
+  1. Waits out the configured boot delay (default 60s; options: Now / 15s / 30s / 1m / 2m). During the delay all cores stay ONLINE so boot and app loading run at full speed. The delay is scheduled with AlarmManager (`BootApplyReceiver`) so the boot receiver itself is not held open; a 0s delay applies immediately after a short ~2500ms stabilisation wait.
   2. Verifies root authorization through KernelSU/su.
   3. Scans available CPU cores via sysfs.
   4. Applies the configured mode:
@@ -137,17 +140,21 @@ com.sargaverse.corecontrol
 │   │   ├── CpuRepositoryImpl.kt       # Sysfs reader, hotplug mutator, Mutex lock
 │   │   ├── RootRepositoryImpl.kt      # Process executor, KernelSU verification
 │   │   └── OperationLogRepositoryImpl.kt
-│   └── settings
-│       └── SettingsRepositoryImpl.kt  # DataStore Preferences (restore on boot)
+│   ├── settings
+│   │   └── SettingsRepositoryImpl.kt  # DataStore Preferences (restore on boot, update check)
+│   └── update
+│       └── GitHubUpdateRepository.kt  # GitHub Releases update checker
 ├── domain
 │   ├── model
 │   │   ├── CpuCore.kt                 # Capability states: ONLINE, OFFLINE, PROTECTED...
 │   │   ├── CpuSummary.kt
+│   │   ├── AppUpdate.kt               # Available-update model (version, changelog, APK URL)
 │   │   └── RootStatus.kt
 │   ├── repository
 │   │   ├── CpuRepository.kt
 │   │   ├── RootRepository.kt
-│   │   └── SettingsRepository.kt
+│   │   ├── SettingsRepository.kt
+│   │   └── UpdateRepository.kt
 │   └── usecase
 │       ├── BulkCpuControlUseCase.kt   # Safe multi-core orchestration
 │       ├── DetectCpuTopologyUseCase.kt
@@ -159,7 +166,9 @@ com.sargaverse.corecontrol
 │   │   ├── CpuCoreCard.kt             # Compact clickable rectangular card
 │   │   ├── CpuHeaderSection.kt
 │   │   ├── CpuSummarySection.kt
-│   │   └── OperationHistorySection.kt
+│   │   ├── OperationHistorySection.kt
+│   │   ├── SystemInfoSection.kt       # Hardware & topology info on the dashboard
+│   │   └── UpdateBanner.kt            # New-version banner with expandable changelog
 │   ├── dashboard
 │   │   ├── DashboardScreen.kt         # 4x2 Responsive Grid
 │   │   └── DashboardViewModel.kt
@@ -170,7 +179,8 @@ com.sargaverse.corecontrol
 │       ├── Color.kt                   # Minimalist graphite/charcoal palette
 │       └── Theme.kt
 └── receiver
-    └── BootCompletedReceiver.kt       # Startup broadcast receiver
+    ├── BootCompletedReceiver.kt       # Startup broadcast receiver
+    └── BootApplyReceiver.kt           # Delayed boot-restore apply (AlarmManager)
 ```
 
 ---
@@ -314,7 +324,7 @@ apksigner verify --verbose dist/CoreControl-v1.1.0-release-YYYY-MM-DD.apk
 
 ## 15. Versioning & APK Naming Conventions
 
-* **Version Code**: Integer incremented per release (current: `2`).
+* **Version Code**: Integer incremented per release (current: `3`).
 * **Version Name**: Semantic versioning `MAJOR.MINOR.PATCH` (current: `1.1.0`).
 * **Distribution Filename Format**:
   ```
