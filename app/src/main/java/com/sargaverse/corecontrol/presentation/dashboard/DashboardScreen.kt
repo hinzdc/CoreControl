@@ -17,12 +17,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,6 +49,7 @@ import com.sargaverse.corecontrol.presentation.theme.CoreOnlineGreen
 import com.sargaverse.corecontrol.presentation.theme.CoreProtectedAmber
 import com.sargaverse.corecontrol.presentation.theme.CyberPrimary
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel,
@@ -101,7 +105,7 @@ fun DashboardScreen(
                         rootStatus = uiState.rootStatus,
                         isRefreshing = uiState.isRefreshing,
                         onRefresh = viewModel::manualRefresh,
-                        onOpenTopology = { viewModel.setTopologySheetVisible(!uiState.showTopologySheet) },
+                        onOpenTopology = { viewModel.setTopologySheetVisible(true) },
                         onOpenSettings = onNavigateToSettings
                     )
                 }
@@ -222,6 +226,27 @@ fun DashboardScreen(
                 item {
                     Spacer(modifier = Modifier.height(32.dp))
                 }
+            }
+        }
+
+        // System Info / Topology Sheet
+        if (uiState.showTopologySheet) {
+            ModalBottomSheet(
+                onDismissRequest = { viewModel.setTopologySheetVisible(false) },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = MaterialTheme.colorScheme.background
+            ) {
+                if (uiState.systemInfo != null) {
+                    SystemInfoSection(systemInfo = uiState.systemInfo)
+                } else {
+                    Text(
+                        text = "System information is not available yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(24.dp))
             }
         }
 

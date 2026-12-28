@@ -31,8 +31,11 @@ class CpuRepositoryImpl(
     }
 
     override suspend fun getCpuCore(cpuId: Int): CpuCore? = withContext(Dispatchers.IO) {
-        val detected = detectCpus()
-        detected.find { it.cpuId == cpuId }
+        if (!rootEngine.validateCpuId(cpuId)) return@withContext null
+        val globalOnlineRaw = sysfsReader.readSysfsFile("/sys/devices/system/cpu/online", useRootFallback = false)
+        val globalOnlineSet = sysfsReader.parseCpuRange(globalOnlineRaw)
+        if (cpuId !in sysfsReader.discoverCpuIds()) return@withContext null
+        sysfsReader.readCpuCore(cpuId, globalOnlineSet, useRootForOnline = true)
     }
 
     override suspend fun toggleCpuCore(cpuId: Int, targetOnline: Boolean): OperationResult = operationMutex.withLock {
@@ -90,7 +93,13 @@ class CpuRepositoryImpl(
 
             // Rule 5: State verification - Never rely purely on shell exit code!
             // Re-read sysfs directly to verify the real hardware state
-            val verifiedCore = getCpuCore(cpuId)
+            var verifiedCore = getCpuCore(cpuId)
+            var attempts = 0
+            while (verifiedCore?.isOnline != targetOnline && attempts < 3) {
+                kotlinx.coroutines.delay(150)
+                verifiedCore = getCpuCore(cpuId)
+                attempts++
+            }
             val isNowOnline = verifiedCore?.isOnline ?: false
 
             if (isNowOnline == targetOnline) {
@@ -161,7 +170,9 @@ class CpuRepositoryImpl(
                 clusters.forEach { cluster ->
                     // Find first available controllable core or core 0 in this cluster to preserve
                     val toPreserve = cluster.coreIds.firstOrNull { it == 0 }
-                        ?: cluster.coreIds.firstOrNull()
+                        ?: cluster.coreIds.firstOrNull { id ->
+                            allCores.firstOrNull { it.cpuId == id }?.isOnline == true
+                        }
                     if (toPreserve != null) {
                         preservedCpuIds.add(toPreserve)
                     }

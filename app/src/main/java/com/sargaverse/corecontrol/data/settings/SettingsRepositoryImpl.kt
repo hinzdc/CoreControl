@@ -41,7 +41,7 @@ class SettingsRepositoryImpl(
         fun decodeOfflineCoreIds(raw: String?): Set<Int> =
             raw.orEmpty().split(",")
                 .mapNotNull { it.trim().toIntOrNull() }
-                .filter { it != 0 }
+                .filter { it in 1..127 }
                 .toSet()
     }
 
@@ -50,7 +50,8 @@ class SettingsRepositoryImpl(
             if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
         .map { preferences ->
-            preferences[KEY_REFRESH_INTERVAL_MS] ?: DEFAULT_REFRESH_INTERVAL_MS
+            (preferences[KEY_REFRESH_INTERVAL_MS] ?: DEFAULT_REFRESH_INTERVAL_MS)
+                .coerceIn(500L, 60_000L)
         }
 
     override val confirmBulkActions: Flow<Boolean> = context.dataStore.data
@@ -96,7 +97,7 @@ class SettingsRepositoryImpl(
 
     override suspend fun setRefreshIntervalMs(interval: Long) {
         context.dataStore.edit { preferences ->
-            preferences[KEY_REFRESH_INTERVAL_MS] = interval
+            preferences[KEY_REFRESH_INTERVAL_MS] = interval.coerceIn(500L, 60_000L)
         }
     }
 

@@ -3,6 +3,8 @@ package com.sargaverse.corecontrol.presentation.settings
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,7 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.sargaverse.corecontrol.presentation.theme.CoreOnlineGreen
 import com.sargaverse.corecontrol.presentation.theme.CyberPrimary
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -243,16 +245,17 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            0L to "Segera",
+                            0L to "Now",
                             15_000L to "15s",
                             30_000L to "30s",
-                            60_000L to "1 mnt",
-                            120_000L to "2 mnt"
+                            60_000L to "1m",
+                            120_000L to "2m"
                         ).forEach { (delayMs, label) ->
                             FilterChip(
                                 selected = uiState.bootRestoreDelayMs == delayMs,
@@ -354,7 +357,7 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Core Control v1.0.1",
+                        text = "Core Control v1.1.0",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold
                         ),

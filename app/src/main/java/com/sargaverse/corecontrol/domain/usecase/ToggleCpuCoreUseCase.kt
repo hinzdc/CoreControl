@@ -86,6 +86,39 @@ class ToggleCpuCoreUseCase(
             return failResult
         }
 
+        // 4b. Minimum-online guard: never turn off the last online core of
+        // a cluster, and always keep at least 2 cores online overall.
+        if (!targetOnline) {
+            val allCores = cpuRepository.detectCpus()
+            val onlineCount = allCores.count { it.isOnline }
+            val clusterOnline = allCores.count {
+                it.isOnline && it.clusterId == currentCore.clusterId
+            }
+            val reason = when {
+                onlineCount <= 2 -> "At least 2 cores must stay online for system stability."
+                currentCore.clusterId != null && clusterOnline <= 1 ->
+                    "CPU$cpuId is the last online core in its cluster."
+                else -> null
+            }
+            if (reason != null) {
+                val failResult = OperationResult.Failure(
+                    cpuId = cpuId,
+                    targetOnline = targetOnline,
+                    errorMessage = reason,
+                    verifiedState = currentCore.state
+                )
+                logRepository.addLog(
+                    OperationLog(
+                        cpuId = cpuId,
+                        action = action,
+                        result = failResult,
+                        durationMs = System.currentTimeMillis() - startTime
+                    )
+                )
+                return failResult
+            }
+        }
+
         // 5. Execute toggle strictly on this CPU core
         val result = cpuRepository.toggleCpuCore(cpuId, targetOnline)
         val duration = System.currentTimeMillis() - startTime

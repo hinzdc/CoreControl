@@ -28,3 +28,4 @@ dist/
 # Logs & scratch
 *.log
 .system_generated/
+.kotlin/

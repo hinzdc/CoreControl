@@ -84,6 +84,7 @@ private fun LogItemRow(log: OperationLog) {
         OperationAction.BULK_ALL_ON -> "BULK ALL ON (CPU ${log.cpuId})"
         OperationAction.BULK_ALL_OFF -> "BULK ALL OFF (CPU ${log.cpuId})"
         OperationAction.BOOT_RESTORE -> "BOOT RESTORE (CPU ${log.cpuId})"
+        OperationAction.BOOT_APPLY_SAVED -> "BOOT APPLY SAVED (CPU ${log.cpuId})"
         OperationAction.REFRESH -> "REFRESH"
     }
 
