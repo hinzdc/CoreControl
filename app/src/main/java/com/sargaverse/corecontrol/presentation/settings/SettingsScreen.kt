@@ -477,7 +477,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Engineered for Xiaomi HyperOS & modern Linux ARM64 kernel sysfs architectures. Supports KernelSU and standard root.",
+                        text = "Engineered for all Android brands and modern Linux ARM64 kernel sysfs architectures. Supports KernelSU and standard root.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

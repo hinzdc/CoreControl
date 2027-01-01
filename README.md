@@ -18,7 +18,7 @@ Tapping a card toggles only that core. Before writing anything, the app checks t
 
 The ALL ON and ALL OFF buttons do the same thing in bulk, one core at a time, each verified. ALL OFF always keeps CPU0 and at least one online core in every cluster, so the phone never ends up with nothing to run on. CPU0 itself is permanently protected and can never be disabled; on most kernels it does not even expose an `online` file.
 
-Below the core grid you get the hardware summary: SoC, architecture, kernel, Android/HyperOS version, the detected clusters, and live CPU and battery temperature read from the kernel thermal zones. Every action also lands in an operation log with its latency and verification result, which makes it easy to see what the kernel actually accepted.
+Below the core grid you get the hardware summary: SoC, architecture, kernel, Android version and build, the detected clusters, and live CPU and battery temperature read from the kernel thermal zones. Every action also lands in an operation log with its latency and verification result, which makes it easy to see what the kernel actually accepted.
 
 ## Surviving a reboot
 

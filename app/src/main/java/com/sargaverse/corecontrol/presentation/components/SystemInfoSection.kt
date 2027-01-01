@@ -65,7 +65,7 @@ fun SystemInfoSection(
                 InfoRow(label = "Kernel Release", value = systemInfo.kernelRelease)
                 InfoRow(label = "OS", value = systemInfo.androidVersion)
                 systemInfo.hyperOsVersion?.let {
-                    InfoRow(label = "HyperOS Build", value = it)
+                    InfoRow(label = "Build", value = it)
                 }
                 summary?.cpuTemperatureC?.let {
                     InfoRow(label = "CPU Temperature", value = "%.1f °C".format(it))

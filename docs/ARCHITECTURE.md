@@ -1,6 +1,6 @@
 # Core Control — System Architecture Documentation
 
-**Core Control** is an enterprise-grade Android system utility engineered under the **SARGAVERSE** brand. Designed specifically for rooted Android platforms (KernelSU, APatch, and Magisk) on modern ARM64 devices such as Xiaomi HyperOS, it provides hardware-level CPU core monitoring and hotplug switching.
+**Core Control** is an enterprise-grade Android system utility engineered under the **SARGAVERSE** brand. Designed specifically for rooted Android platforms (KernelSU, APatch, and Magisk) on modern ARM64 devices across Android brands, it provides hardware-level CPU core monitoring and hotplug switching.
 
 ---
 
